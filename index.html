@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="C-RENT: A simple monthly billing calculator for multi-tenant properties. Calculate rent, electricity, and shared water bills efficiently." />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:title" content="C-RENT Monthly Calculator" />
+    <meta property="og:description" content="Sleek billing calculator for rental properties with neon cyberpunk styling." />
+    <meta property="og:type" content="website" />
+    <title>C-RENT Monthly Calculator</title>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            boxShadow: {
+              soft: "0 8px 30px rgba(0,0,0,0.12)",
+            },
+          },
+        },
+      };
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tech Typography - JetBrains Mono for data-center look -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Firebase SDK - Using compat version for global firebase object -->
+    <script async src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script async src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script async src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <style>
+      html { scroll-behavior: smooth; color-scheme: dark; }
+      body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      
+      /* The Techy Neon Glow */
+      .neon-glow {
+        box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+      }
+      .neon-glow-emerald {
+        box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+      }
+      .neon-glow-rose {
+        box-shadow: 0 0 15px rgba(244, 63, 94, 0.4);
+      }
+      
+      /* Dark mode transition for paid cards */
+      .paid-transition {
+        transition: all 0.5s ease;
+        background-color: rgba(16, 185, 129, 0.05) !important;
+        border-color: rgba(16, 185, 129, 0.3) !important;
+      }
+      
+      /* Fix calendar icons for dark mode inputs */
+      ::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.7; }
+      
+      /* Apply monospace to numbers, inputs, and money values for data-center look */
+      input[type="number"], 
+      .font-mono,
+      .text-lg.font-bold {
+        font-family: 'JetBrains Mono', monospace;
+        letter-spacing: -0.05em;
+      }
+      
+      *:focus-visible { outline: none; }
+    </style>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='75' font-size='75' font-weight='bold' fill='%230f172a'>C</text></svg>" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%230f172a' width='180' height='180' rx='40'/><text x='90' y='130' font-size='100' font-weight='bold' fill='white' text-anchor='middle'>C</text></svg>" />
+  </head>
+  <body class="bg-slate-950 text-slate-300 selection:bg-cyan-500/30 selection:text-cyan-50 min-h-screen relative">
+    <!-- Subtle Tech Grid Background -->
+    <div class="fixed inset-0 bg-[linear-gradient(to_right,#475569_1px,transparent_1px),linear-gradient(to_bottom,#475569_1px,transparent_1px)] bg-[size:32px_32px] opacity-[0.05] pointer-events-none z-0"></div>
+    <!-- Signup Modal -->
+    <div
+      id="signupModal"
+      class="fixed inset-0 bg-black/60 flex items-center justify-center z-[200]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Signup modal"
+    >
+      <div class="bg-slate-900 rounded-2xl p-6 shadow-soft max-w-md w-[90%] border border-slate-700">
+        <h2 class="text-xl font-semibold mb-2 text-cyan-400">Create Account</h2>
+        <p class="text-sm text-slate-400 mb-4">Sign up for cloud data sync</p>
+        
+        <div id="signupContent" class="space-y-3">
+          <div>
+            <label for="signupEmail" class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
+            <input
+              id="signupEmail"
+              type="email"
+              placeholder="your@email.com"
+              class="w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 text-slate-300 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              required
+              aria-required="true"
+            />
+          </div>
+          <div>
+            <label for="signupPassword" class="block text-xs font-medium text-slate-300 mb-1">Password (min 6 chars)</label>
+            <input
+              id="signupPassword"
+              type="password"
+              placeholder="••••••••"
+              class="w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 text-slate-300 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              required
+              aria-required="true"
+            />
+          </div>
+          <div id="signupError" class="text-xs text-red-600 hidden" role="alert"></div>
+          <button
+            id="signupBtn"
+            class=\"w-full px-4 py-2 rounded-lg text-sm font-medium bg-cyan-600 text-white hover:bg-cyan-500 transition neon-glow\"
+            type="button"
+          >
+            Sign Up
+          </button>
+          <button
+            id="signupToSigninBtn"
+            class=\"w-full px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-cyan-700 hover:text-cyan-400 transition\"
+            type="button"
+          >
+            Already have account? Sign In
+          </button>
+        </div>
+        
+        <div id="signupLoading" class="hidden text-center">
+          <div class="text-sm text-slate-600">Creating account...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Signin Modal -->
+    <div
+      id="signinModal"
+      class="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Signin modal"
+    >
+      <div class="bg-slate-900 rounded-2xl p-6 shadow-soft max-w-md w-[90%] border border-slate-700">
+        <h2 class="text-xl font-semibold mb-2 text-cyan-400">C-RENT Cloud Sync</h2>
+        <p class="text-sm text-slate-400 mb-4">Sign in to sync data across devices</p>
+        
+        <div id="signinContent" class="space-y-3">
+          <div>
+            <label for="signinEmail" class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
+            <input
+              id="signinEmail"
+              type="email"
+              placeholder="your@email.com"
+              class="w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 text-slate-300 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              required
+              aria-required="true"
+            />
+          </div>
+          <div>
+            <label for="signinPassword" class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+            <input
+              id="signinPassword"
+              type="password"
+              placeholder="Password"
+              class="w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 text-slate-300 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              required
+              aria-required="true"
+            />
+          </div>
+          <div id="signinError" class="text-xs text-rose-500 hidden" role="alert"></div>
+          <button
+            id="signinBtn"
+            class="w-full px-4 py-2 rounded-lg text-sm font-medium bg-cyan-600 text-white hover:bg-cyan-500 transition neon-glow"
+            type="button"
+          >
+            Sign In
+          </button>
+          <button
+            id="signinGuestBtn"
+            class="w-full px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-cyan-700 hover:text-cyan-400 transition"
+            type="button"
+          >
+            Continue as Guest (Local Only)
+          </button>
+          <button
+            id="signinToSignupBtn"
+            class="w-full px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-cyan-400 transition\"
+            type=\"button\"
+          >
+            Need an account? Sign Up
+          </button>
+        </div>
+        
+        <div id=\"signinLoading\" class=\"hidden text-center\">
+          <div class="text-sm text-slate-600">Signing in...</div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="syncStatus"
+      class="fixed top-4 right-4 bg-slate-900 text-white px-3 py-2 rounded-full text-xs shadow-soft z-50 flex items-center gap-2"
+    >
+      <div class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+      <span id="syncStatusText">Syncing...</span>
+    </div>
+
+    <header class="sticky top-0 z-50">
+      <div class="bg-slate-950/80 backdrop-blur-md border-b border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+          <div class="flex items-center gap-2">
+            <div class="w-9 h-9 rounded-xl bg-cyan-950 text-cyan-400 border border-cyan-800/50 flex items-center justify-center font-bold text-lg neon-glow" aria-label="C-RENT app icon">C</div>
+            <div class="font-bold tracking-widest text-gray-100 uppercase text-sm">C-Rent <span class="text-cyan-500">Sys</span></div>
+          </div>
+
+          <div class="flex-1 flex justify-center">
+            <div class="flex items-center gap-2">
+              <label for="monthSelect" class="text-sm text-slate-400 font-medium">Month</label>
+              <input
+                id="monthSelect"
+                type="month"
+                class="border border-slate-700 rounded-lg px-3 py-1.5 text-sm bg-slate-900 text-slate-300 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                aria-label="Select billing month"
+              />
+            </div>
+          </div>
+
+          <nav class="flex gap-2" role="navigation" aria-label="Main navigation">
+            <button
+              id="navCalculator"
+              data-page="calculator"
+              class="px-4 py-2 rounded-lg text-sm font-medium bg-cyan-500 text-slate-950 neon-glow hover:bg-cyan-400 transition font-bold"
+              aria-pressed="true"
+              aria-label="Go to Calculator"
+            >
+              Calculator
+            </button>
+            <button
+              id="navDashboard"
+              data-page="dashboard"
+              class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900/50 border border-slate-800 text-slate-400 hover:border-cyan-800 hover:text-cyan-400 transition"
+              aria-pressed="false"
+              aria-label="Go to Dashboard"
+            >
+              Dashboard
+            </button>
+            <button
+              id="navReset"
+              data-page="reset"
+              class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900/50 border border-slate-800 text-slate-400 hover:border-cyan-800 hover:text-cyan-400 transition"
+              type="button"
+              aria-pressed="false"
+              aria-label="Go to Reset"
+            >
+              Reset
+            </button>
+            <div class="relative">
+              <button
+                id="userMenuBtn"
+                class="px-3 py-2 rounded-lg text-sm font-medium bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 transition"
+                type="button"
+                aria-expanded="false"
+                aria-haspopup="menu"
+                aria-label="User menu"
+              >
+                👤
+              </button>
+              <div
+                id="userMenu"
+                class="hidden absolute right-0 mt-1 w-48 bg-white border border-slate-300 rounded-lg shadow-soft z-40"
+                role="menu"
+              >
+                <div id="userMenuContent" class="p-3 space-y-2 text-sm">
+                  <div id="userEmail" class="text-slate-700 font-medium text-xs truncate" role="status"></div>
+                  <button
+                    id="logoutBtn"
+                    class="w-full px-3 py-1.5 rounded-lg text-xs font-medium bg-red-100 text-red-700 hover:bg-red-200 transition"
+                    type="button"
+                    role="menuitem"
+                  >
+                    Logout
+                  </button>
+                </div>
+              </div>
+            </div>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-6" role="main" id="main-content">
+      <div id="page-calculator" class="space-y-6">
+        <section class="bg-slate-900 rounded-2xl border border-slate-700 shadow-soft p-5">
+          <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+            <div class="space-y-2">
+              <h2 class="text-lg font-semibold text-cyan-400">Billing Engine</h2>
+              <p class="text-sm text-slate-400">
+                Computes each tenant’s monthly dues using fixed electricity rate (12 INR/unit) and shared common charges.
+              </p>
+              <div class="text-xs text-slate-400">
+                Electricity Rate: <span class="font-semibold">12 INR/unit</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 items-center">
+              <button
+                id="calcResetBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 border border-slate-700 text-slate-300 hover:border-cyan-700 hover:text-cyan-400 transition shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+                type="button"
+              >
+                Reset Inputs
+              </button>
+              <button
+                id="saveBillsBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-soft"
+                type="button"
+              >
+                Save Bills & Move to Dashboard
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl border border-slate-700 bg-slate-800">
+              <div class="flex items-center gap-2 justify-between">
+                <h3 class="font-semibold text-slate-100">Global Common Inputs</h3>
+                <div class="text-xs text-slate-400">
+                  Occupied Rooms: <span id="occupiedCount" class="font-semibold text-cyan-400">0</span>
+                </div>
+              </div>
+
+              <div class="mt-3">
+                <label class="text-sm font-medium text-slate-300" for="commonBillInput"
+                  >Total Water Bill</label
+                >
+                <input
+                  id="commonBillInput"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="1"
+                  class="mt-2 w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-700 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                />
+              </div>
+              <div class="mt-3 text-xs text-slate-400">
+                Water charge per occupied room = Total Water Bill / Number of Occupied Rooms
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl border border-slate-700 bg-slate-800">
+              <h3 class="font-semibold text-slate-100">Room Occupancy (Common Sharing)</h3>
+              <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2" id="occupiedCheckboxes">
+                <!-- populated by JS -->
+              </div>
+              <div class="mt-3 text-xs text-slate-400">
+                Vacant rooms won’t receive a shared common charge.
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5">
+            <h3 class="font-semibold mb-3 text-slate-200">Previous Calculations (This Month)</h3>
+            <div id="calcHistory" class="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between"></div>
+          </div>
+        </section>
+
+        <section class="bg-gradient-to-br from-white via-emerald-50/40 to-white rounded-2xl border border-slate-200 shadow-soft p-5">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <h2 class="text-lg font-semibold">Tenant Bills (11 Rooms)</h2>
+            <button
+              id="recalcBtn"
+              class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 transition"
+              type="button"
+            >
+              Calculate Bills
+            </button>
+          </div>
+          <div id="calculator-tenants" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+      </div>
+
+      <div id="page-dashboard" class="hidden space-y-6">
+        <section class="bg-slate-900 rounded-2xl border border-slate-700 shadow-soft p-5">
+          <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+            <div class="space-y-2">
+              <h2 class="text-lg font-semibold text-cyan-400">Dashboard (Payments)</h2>
+              <p class="text-sm text-slate-400">
+                Track fully-paid and partial payments per component. Remaining balance updates instantly.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2 items-center">
+              <button
+                id="tabAll"
+                data-tab="all"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 transition"
+                type="button"
+              >
+                All / Fully Paid
+              </button>
+              <button
+                id="tabPending"
+                data-tab="pending"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 border border-slate-700 text-slate-300 hover:border-cyan-700 hover:text-cyan-400 transition"
+                type="button"
+              >
+                Pending (Unpaid)
+              </button>
+              <button
+                id="tabPartial"
+                data-tab="partial"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 border border-slate-700 text-slate-300 hover:border-cyan-700 hover:text-cyan-400 transition"
+                type="button"
+              >
+                Partially Paid
+              </button>
+            </div>
+          </div>
+
+          <div id="dashboardMeta" class="mt-4 p-3 rounded-xl border border-slate-700 bg-slate-800 text-sm text-slate-300">
+            <!-- populated by JS -->
+          </div>
+        </section>
+
+        <section class="bg-gradient-to-br from-white via-sky-50/40 to-white rounded-2xl border border-slate-200 shadow-soft p-5">
+          <h2 class="text-lg font-semibold">Tenants</h2>
+          <div id="dashboard-tenants" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+      </div>
+
+      <div id="page-reset" class="hidden space-y-6">
+        <section class="bg-slate-900 rounded-2xl border border-slate-700 shadow-soft p-5">
+          <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+            <div class="space-y-2">
+              <h2 class="text-lg font-semibold text-cyan-400">Reset Payments</h2>
+              <p class="text-sm text-slate-400">
+                Clears all paid/pending/partial payment component checkboxes for the currently selected month.
+              </p>
+              <div id="resetMeta" class="text-xs text-slate-400"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 items-center">
+              <button
+                id="resetPaymentsBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition shadow-soft"
+                type="button"
+              >
+                Reset Payment Status
+              </button>
+              <button
+                id="resetAllBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 transition shadow-soft"
+                type="button"
+              >
+                Reset Everything (Month Data)
+              </button>
+              <button
+                id="downloadBackupBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 transition shadow-soft"
+                type="button"
+              >
+                Download Backup (.txt)
+              </button>
+              <button
+                id="restoreBackupBtn"
+                class="px-4 py-2 rounded-lg text-sm font-medium bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 transition"
+                type="button"
+              >
+                Restore from File
+              </button>
+              <input id="restoreFileInput" type="file" accept=".txt" class="hidden" />
+            </div>
+          </div>
+        </section>
+
+        <section class="bg-slate-900 rounded-2xl border border-slate-700 shadow-soft p-5">
+          <h3 class="text-base font-semibold text-cyan-400">What gets reset?</h3>
+          <ul class="mt-3 space-y-2 text-sm text-slate-300 list-disc pl-5">
+            <li>Room Rent Paid</li>
+            <li>Electricity Paid</li>
+          </ul>
+          <div class="mt-3 text-xs text-slate-400">
+            Bills (rent/electricity calculations) remain saved. Only payment component flags are cleared.
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Toast notification -->
+    <div
+      id="toast"
+      class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-full text-sm shadow-soft hidden"
+      role="status"
+      aria-live="polite"
+    >
+      Copied to clipboard
+    </div>
+
+    <!-- ========== TEMPLATES ========== -->
+    
+    <!-- Dashboard Tenant Card Template -->
+    <template id="dashboard-card-template">
+      <div class="group rounded-2xl border bg-slate-900 p-4 shadow-sm hover:shadow-soft transition border-slate-700 hover:border-slate-600">
+        <div class="h-2 -mx-4 -mt-4 rounded-t-2xl bg-gradient-to-r from-cyan-500/20 to-blue-600/20"></div>
+        
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <div class="text-sm font-semibold text-cyan-400 truncate tenant-name">Room Name</div>
+              <span class="inline-flex items-center rounded-full px-3 py-1 text-xs border status-badge">
+                Status
+              </span>
+            </div>
+            <div class="mt-1 text-xs text-slate-400">
+              Total Due: <span class="font-semibold text-cyan-400 total-due">₹0</span>
+            </div>
+            <div class="mt-1 text-xs text-slate-400">
+              Remaining: <span class="font-semibold remaining-amount">₹0</span>
+            </div>
+
+            <div class="mt-2">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span>Paid</span>
+                <span class="paid-percent">0%</span>
+              </div>
+              <div class="mt-1 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-2.5 progress-bar" style="width: 0%;"></div>
+              </div>
+              <div class="mt-1 text-[11px] text-slate-500">
+                Paid Amount: <span class="font-semibold text-emerald-400 paid-amount">₹0</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-500">Total</div>
+            <div class="text-lg font-bold text-cyan-400 total-large">₹0</div>
+          </div>
+        </div>
+
+        <div class="mt-3 rounded-xl border border-slate-700 bg-slate-800/50 p-3">
+          <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
+            <div class="text-slate-400">Rent</div>
+            <div class="text-emerald-400 font-semibold text-right rent-amount">₹0</div>
+            <div class="text-slate-400">Electricity</div>
+            <div class="text-amber-400 font-semibold text-right elec-amount">₹0</div>
+            <div class="text-slate-400">Water (Shared)</div>
+            <div class="text-cyan-400 font-semibold text-right water-amount">₹0</div>
+            <div class="text-slate-400">Total</div>
+            <div class="text-cyan-300 font-extrabold text-right total-amount">₹0</div>
+          </div>
+          <div class="mt-3 pt-3 border-t border-slate-700 space-y-1 text-xs reading-dates"></div>
+          <div class="notes-section hidden mt-3 pt-3 border-t border-slate-700">
+            <div class="text-xs font-semibold text-slate-300 mb-1">Notes</div>
+            <div class="text-xs text-slate-400 whitespace-pre-wrap break-words notes-text"></div>
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="shareBtn px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-600 text-white hover:bg-cyan-500 transition neon-glow"
+            >
+              Share
+            </button>
+            <a
+              class="whatsappBtn px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-500 transition neon-glow-emerald"
+              target="_blank"
+              rel="noreferrer"
+            >
+              WhatsApp
+            </a>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              class="markPaidBtn px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-500 transition hidden neon-glow-emerald"
+            >
+              Mark Fully Paid
+            </button>
+          </div>
+        </div>
+
+        <div class="partial-section hidden mt-4">
+          <div class="text-sm font-semibold text-slate-300 mb-2">Partial Payment Components</div>
+          <div class="grid grid-cols-1 gap-2">
+            <label class="flex items-start gap-2 rounded-xl border px-3 py-2 cursor-pointer hover:bg-slate-800 bg-slate-900 border-slate-700">
+              <input type="checkbox" class="componentCb rent-paid-cb accent-emerald-600 mt-[2px]" data-kind="roomRentPaid" />
+              <span class="text-xs sm:text-sm leading-snug text-slate-300">Room Rent Paid</span>
+            </label>
+            <label class="flex items-start gap-2 rounded-xl border px-3 py-2 cursor-pointer hover:bg-slate-800 bg-slate-900 border-slate-700">
+              <input type="checkbox" class="componentCb elec-paid-cb accent-amber-500 flex-shrink-0 mt-[2px]" data-kind="electricityPaid" />
+              <span class="text-xs sm:text-sm leading-snug text-slate-300">Electricity Paid</span>
+            </label>
+            <label class="flex items-start gap-2 rounded-xl border px-3 py-2 cursor-pointer hover:bg-slate-800 bg-slate-900 border-slate-700">
+              <input type="checkbox" class="componentCb water-paid-cb accent-sky-500 flex-shrink-0 mt-[2px]" data-kind="waterPaid" />
+              <span class="text-xs sm:text-sm leading-snug text-slate-300">Water Paid</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Calculator Tenant Card Template -->
+    <template id="calculator-card-template">
+      <div class="rounded-2xl border border-slate-700 bg-slate-900 p-4 hover:border-cyan-700/50 transition tenant-card">
+        <div class="h-2 -mx-4 -mt-4 rounded-t-2xl bg-gradient-to-r from-cyan-900 to-slate-800 opacity-50"></div>
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-cyan-400 tenant-name">Room</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-500">Total</div>
+            <div class="text-lg font-bold text-emerald-400 tenant-total">₹0</div>
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-3">
+          <div>
+            <label class="text-xs font-medium text-slate-300">Base Room Rent (INR)</label>
+            <input type="number" inputmode="numeric" min="0" step="1" class="rent-input mt-1 w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 focus:ring-2 focus:ring-cyan-500" />
+          </div>
+
+          <div class="mt-3 p-3 rounded-lg bg-slate-800/50 border border-cyan-500/30">
+            <div class="text-xs font-semibold text-cyan-400 mb-3">Electricity Meter Readings</div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-medium text-slate-300">Previous</label>
+                <input type="number" class="prev-elec-input mt-1 w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 focus:ring-cyan-500" />
+                <input type="date" class="prev-elec-date-input mt-1 w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 focus:ring-cyan-500" />
+              </div>
+              <div>
+                <label class="text-xs font-medium text-slate-300">Current</label>
+                <input type="number" class="curr-elec-input mt-1 w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 focus:ring-cyan-500" />
+                <input type="date" class="curr-elec-date-input mt-1 w-full border border-slate-700 rounded-lg px-3 py-2 text-sm bg-slate-800 focus:ring-cyan-500" />
+              </div>
+            </div>
+            <div class="mt-2 text-xs text-cyan-400 font-semibold units-display"></div>
+          </div>
+
+          <div class="mt-2 p-3 rounded-lg border border-slate-700 bg-slate-800">
+            <div class="text-xs font-medium text-slate-400 mb-2">Notes</div>
+            <textarea class="notes-input w-full border border-slate-700 rounded-lg px-3 py-2 text-xs bg-slate-900 focus:ring-cyan-500" rows="3"></textarea>
+          </div>
+        </div>
+
+        <!-- Bill Breakdown -->
+        <div class="mt-4 rounded-xl border border-slate-700 bg-slate-800 p-3">
+          <div class="flex justify-between text-xs text-slate-400">
+            <span>Room Rent</span>
+            <span class="font-semibold text-emerald-400 rent-display">₹0</span>
+          </div>
+          <div class="mt-1 flex justify-between text-xs text-slate-400">
+            <span>Electricity</span>
+            <span class="font-semibold text-amber-400 elec-display">₹0</span>
+          </div>
+          <div class="mt-1 flex justify-between text-xs text-slate-400">
+            <span>Water (Shared)</span>
+            <span class="font-semibold text-cyan-400 water-display">₹0</span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <script defer src="./app.js"></script>
+  </body>
+</html>
+
